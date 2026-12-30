@@ -116,7 +116,7 @@ void host_trace(specz80_t *z) { if (ztf) fprintf(ztf, "%.0f %04X\n", (double)zx_
 static void usage(void) {
     fprintf(stderr, "host -roms DIR [-model 48|128|plus2|plus3] [-disk FILE] [-flip] [-tape FILE] [-snap FILE]\n"
                     "     [-key NAME:FROM:TO]... [-type TEXT:FRAME] [-frames N] [-shot N]... [-every N] [-out PREFIX] [-wav FILE]\n"
-                    "     [-log] [-text] [-fdc] [-iolog FILE] [-ztrace FILE] [-swap FILE:FRAME] [-ramdump N] [-nokemp] [-pixlog FILE]\n");
+                    "     [-log] [-text] [-fdc] [-iolog FILE] [-ztrace FILE] [-swap FILE:FRAME] [-ramdump N] [-asmame] [-pixlog FILE]\n");
     exit(2);
 }
 
@@ -140,7 +140,7 @@ int main(int argc, char **argv) {
     atexit(free_all);
     const char *roms = NULL, *disk = NULL, *tape = NULL, *snapf = NULL, *out = "shot", *wav = NULL, *swap = NULL;
     int model = -1, frames = 500, every = 0, ramdump = -1, nkey = 0, nshot = 0, swap_at = -1;
-    bool log = false, text = false, flip = false, nokemp = false, fdclog = false;
+    bool log = false, text = false, flip = false, asmame = false, fdclog = false;
     static struct { int k, from, to; } keys[1024];
     static int shots[256];
     char path[1024], sname[1024];
@@ -149,7 +149,7 @@ int main(int argc, char **argv) {
         if (!strcmp(a, "-log")) log = true;
         else if (!strcmp(a, "-text")) text = true;
         else if (!strcmp(a, "-flip")) flip = true;
-        else if (!strcmp(a, "-nokemp")) nokemp = true;
+        else if (!strcmp(a, "-asmame")) asmame = true;
         else if (!strcmp(a, "-fdc")) fdclog = true;
         else if (!b) usage();
         else {
@@ -210,7 +210,11 @@ int main(int argc, char **argv) {
     memcpy(rom, load(path, &n), (size_t)n);
     zx_picture = on_picture;
     zx_init(model, ram, rom);
-    zx.no_kempston = nokemp;
+    zx.as_mame = asmame;
+    if (getenv("ZXSHIFT")) zx.z.ct0 += atoi(getenv("ZXSHIFT"));  // (the ULA's place in the frame, tried)
+    if (getenv("ZXINT")) zx.z.int_from = atoi(getenv("ZXINT"));
+    if (getenv("ZXIDLE")) zx.z.idle_held = atoi(getenv("ZXIDLE"));
+    if (getenv("ZXFLOAT")) zx.disp_t += atoi(getenv("ZXFLOAT"));
     zxsnd_init(59900, 100);
     zxsnd_reset();
     if (iof) zx_host_out = on_out, zx_host_in = on_in;

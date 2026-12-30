@@ -736,7 +736,7 @@ HOT void specz80_run(specz80_t *z, int until) {
     while (z->t < until) {
         if (__builtin_expect(z->t < z->int_t, 0)) {     // the ULA holds INT now
             if (z->t == z->ei_t) z->ei_t--;  // (the instruction after EI runs first)
-            else if (z->iff1) take_int(z);
+            else if (z->iff1 && z->t >= z->int_from) take_int(z);
         }
         if (__builtin_expect(z->halt, 0)) {
             halted(z, z->t < z->int_t && z->int_t < until ? z->t + 1 : until);

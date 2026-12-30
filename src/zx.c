@@ -126,6 +126,9 @@ static ZX_HOT void io_after(specz80_t *z, uint16_t port) {
 
 static ZX_HOT uint8_t in(specz80_t *z, uint16_t port) {
     io_before(z, port);
+#ifdef ZX_HOST
+    const int at = z->t;
+#endif
     io_after(z, port);
     uint8_t v = 0xFF;
     if (!(port & 1)) {
@@ -138,7 +141,7 @@ static ZX_HOT uint8_t in(specz80_t *z, uint16_t port) {
         for (int r = 0; r < 8; r++)
             if (!(port >> (8 + r) & 1)) v &= zx.keys[r];
         v |= 0xA0;
-        if (tape_playing() ? tape_ear(zx_now()) : zx.model != ZX_PLUS3 && (zx.fe & 0x10)) v |= 0x40;
+        if (tape_playing() ? tape_ear(zx_now()) : zx.model != ZX_PLUS3 && (zx.fe & 0x10) && !zx.as_mame) v |= 0x40;
     } else if (zx_paged() && (port & 0xC002) == 0xC000) {
         v = ay8910_data_r(&zx.ay);
     } else if (zx.model == ZX_PLUS3 && (port & 0xC002) == 0x8000) {
@@ -147,13 +150,18 @@ static ZX_HOT uint8_t in(specz80_t *z, uint16_t port) {
         v = fdc_status();
     } else if (zx.model == ZX_PLUS3 && (port & 0xF002) == 0x3000) {
         v = fdc_data_r();
-    } else if (!(port & 0xE0) && !zx.no_kempston) {
+    } else if (!(port & 0xE0) && !zx.as_mame) {
         v = zx.kempston;
     } else if (zx.model != ZX_PLUS3) {
         v = floating(z->t - 1);
     }
 #ifdef ZX_HOST
-    if (zx_host_in) zx_host_in(port, v);
+    if (zx_host_in) {
+        const int t = z->t;
+        z->t = at;
+        zx_host_in(port, v);
+        z->t = t;
+    }
 #endif
     return v;
 }

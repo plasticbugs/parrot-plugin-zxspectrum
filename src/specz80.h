@@ -32,6 +32,7 @@ struct specz80 {
 
     int t;                              // the clock, from the start of the frame (where INT begins)
     int int_t;                          // INT is held until then
+    int int_from;                       // and from then (0)
     int ei_t;                           // when an EI ended: no interrupt before the next instruction
     // the ULA's hold: from ct0, for ctn clocks, in each line's first 128, ct[clock & 7] more
     int ct0, ctn, line, cttail;

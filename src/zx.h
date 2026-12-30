@@ -40,7 +40,7 @@ typedef struct {
     uint8_t border, fe;                 // the last write to port FE
     uint8_t keys[8];                    // a bit low: down
     uint8_t kempston;                   // JOY_*
-    bool no_kempston;                   // (for comparing with a machine without one)
+    bool as_mame;                       // (for comparing: no Kempston joystick, and port FE's bit 4 isn't heard in its bit 6)
     uint8_t bus;                        // +3: what the last held access read
     ay8910_t ay;
     uint32_t env_writes, vol_writes, beeps; // writes to the AY's register 13, changes of its volumes and of the beeper
