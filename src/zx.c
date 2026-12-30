@@ -50,21 +50,26 @@ void zx_paging(void) {
 static ZX_HOT void beam_to(int pairs) {
     if (!zx.taking) return;
     const uint8_t *s = zx.ram + (zx.p7ffd & 8 ? 7 : 5) * 0x4000;
+    const uint8_t *lut = zx.lut + (zx.flash ? 256 : 0);
     int p = zx.beam;
     while (p < pairs) {
         const int y = p >> 4, x = p & 15;
-        const uint16_t *from = (const uint16_t *)(const void *)(s + ((y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2));
-        const uint16_t *at = (const uint16_t *)(const void *)(s + 0x1800 + (y >> 3) * 32);
-        uint16_t *a = (uint16_t *)(void *)(zx.pix + y * 32), *b = (uint16_t *)(void *)(zx.att + y * 32);
-        if (!x && pairs - p >= 16) {
-            memcpy(a, from, 32);
-            memcpy(b, at, 32);
-            p += 16;
-            continue;
-        }
-        a[x] = from[x];
-        b[x] = at[x];
-        p++;
+        int n = pairs - p;
+        if (n > 16 - x) n = 16 - x;
+        const uint8_t *d = s + ((y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2) + 2 * x;
+        const uint8_t *a = s + 0x1800 + (y >> 3) * 32 + 2 * x;
+        uint8_t *to = zx.pix + (y & 0xF8) * 32 + (y & 7) + 16 * x, *ta = zx.att + (y & 0xF8) * 32 + (y & 7) + 16 * x;
+        p += n;
+        do {
+            to[0] = d[0];
+            to[8] = d[1];
+            ta[0] = lut[a[0]];
+            ta[8] = lut[a[1]];
+            d += 2;
+            a += 2;
+            to += 16;
+            ta += 16;
+        } while (--n);
     }
     zx.beam = p;
 }
@@ -80,7 +85,8 @@ static ZX_HOT void beam(specz80_t *z) {
 }
 
 static void frame_begin(void) {
-    zx.taking = zx.want;
+    zx.taking = zx.want && zx.pix;
+    zx.flash = zx.frames >> 4 & 1;
     zx.beam = 0;
     zx.z.beam_t = zx.taking ? zx.disp_t + FETCHED : INT_MAX;
 }
@@ -236,7 +242,12 @@ void zx_init(int model, uint8_t *ram, const uint8_t *rom) {
         {3546900, 70908, 228, 14364, 14361, 36, {6, 5, 4, 3, 2, 1, 0, 0}, 0},
         {3546900, 70908, 228, 14364, 14365, 32, {5, 4, 3, 2, 1, 0, 7, 6}, 0},
     };
+    uint8_t *const pix = zx.pix, *const att = zx.att;           // (the caller's, set once)
+    const uint8_t *const lut = zx.lut;
     memset(&zx, 0, sizeof zx);
+    zx.pix = pix;
+    zx.att = att;
+    zx.lut = lut;
     specz80_init(&zx.z);
     memset(ram, 0, 0x20000);
     zx.ram = ram;

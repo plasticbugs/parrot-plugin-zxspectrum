@@ -13,7 +13,7 @@
 
 #define CONSOLE_HZ 3579545u
 #define LEVELS     1700.0f              // the DAC's levels for 1.0 (tools/loudness.sh: as loud as a cartridge)
-#define BEEP       0.75f                // the beeper at full beside the AY's three voices at full
+#define BEEP       0.22f                // the beeper at full beside the AY's three voices at full
 #define DIGI_WRITES 24                  // volume writes in a list that mean samples
 
 static int16_t ring[ZXSND_RING];

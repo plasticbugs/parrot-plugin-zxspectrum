@@ -9,34 +9,38 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cvframes.h"
 #include "fdc.h"
 #include "snap.h"
 #include "tape.h"
+#include "tms9918_rgb.h"
 #include "zx.h"
 #include "zxsnd.h"
+#include "zxvid.h"
 
 static uint8_t ram[0x20000], rom[0x10000], disk_mem[2][DISK_BYTES];
 static uint32_t pictures, changes, last_hash;
-static uint8_t shot_pix[6144], shot_att[6144], shot_border;
+static uint8_t raw_pix[6144], raw_att[6144], raw[512], shot_pix[6144], shot_att[6144], shot_border;
+static bool vid;                        // -vid: the plugin's lists too
 
 static uint32_t hash(const void *p, size_t n) {
     uint32_t h = 2166136261u;
     for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t *)p)[i]) * 16777619u;
     return h;
 }
-static FILE *pixf;                      // -pixlog: every picture, for the encoder's bench
 static void on_picture(void) {
+    if (vid) {
+        zxvid_border(zx.border);
+        zxvid_taken();
+        return;
+    }
     memcpy(shot_pix, zx.pix, sizeof shot_pix);
     memcpy(shot_att, zx.att, sizeof shot_att);
     shot_border = zx.border;
     pictures++;
-    const uint32_t h = hash(zx.pix, sizeof zx.pix) ^ hash(zx.att, sizeof zx.att);
+    const uint32_t h = hash(zx.pix, 6144) ^ hash(zx.att, 6144);
     if (h != last_hash) changes++;
     last_hash = h;
-    if (pixf) {
-        fwrite(zx.pix, 1, sizeof zx.pix, pixf);
-        fwrite(zx.att, 1, sizeof zx.att, pixf);
-    }
 }
 
 // every file read, freed at the end (Linux's sanitizer looks for leaks)
@@ -63,15 +67,54 @@ static uint8_t *load(const char *path, long *size) {
 static void shot(const char *path) {    // the Spectrum's own colours (as MAME's), no border
     FILE *f = fopen(path, "wb");
     fprintf(f, "P6\n256 192\n255\n");
-    const bool flash = zx.frames >> 4 & 1;
+    const bool flash = zx.flash;
     for (int y = 0; y < 192; y++)
         for (int x = 0; x < 256; x++) {
-            const uint8_t a = shot_att[y * 32 + x / 8];
-            int on = shot_pix[y * 32 + x / 8] >> (7 - x % 8) & 1;
+            const int o = (y & 0xF8) * 32 + x / 8 * 8 + (y & 7);
+            const uint8_t a = shot_att[o];
+            int on = shot_pix[o] >> (7 - x % 8) & 1;
             if ((a & 0x80) && flash) on = !on;
             const int c = on ? a & 7 : a >> 3 & 7, v = a & 0x40 ? 255 : 0xBF;
-            const uint8_t o[3] = {(uint8_t)(c & 2 ? v : 0), (uint8_t)(c & 4 ? v : 0), (uint8_t)(c & 1 ? v : 0)};
-            fwrite(o, 1, 3, f);
+            const uint8_t t[3] = {(uint8_t)(c & 2 ? v : 0), (uint8_t)(c & 4 ? v : 0), (uint8_t)(c & 1 ? v : 0)};
+            fwrite(t, 1, 3, f);
+        }
+    fclose(f);
+}
+
+// ---- the console: a list played into a model of its video RAM ----------------------------------
+static uint8_t vram[0x4000], vreg[8];
+static uint32_t list_max;
+static void play(const uint8_t *l, size_t n) {
+    size_t i = 0;
+    int ends = 0;
+    if (n > list_max) list_max = (uint32_t)n;
+    while (i < n && ends < 2) {
+        switch (l[i++]) {
+        case 0: ends++; break;
+        case 1: {
+            const uint16_t at = (uint16_t)(l[i] | (l[i + 1] & 0x3F) << 8);
+            const int k = l[i + 2];
+            memcpy(vram + at, l + i + 3, (size_t)k);
+            i += 3 + (size_t)k;
+            break;
+        }
+        case 2: i += 1u + l[i]; break;
+        case 3: vreg[l[i + 1] & 7] = l[i]; i += 2; break;
+        default: printf("a bad list\n"); exit(1);
+        }
+    }
+    if (i != n || ends != 2 || n > CVF_LIST_MAX) { printf("a bad list: %zu of %zu\n", i, n); exit(1); }
+}
+static void shot_tv(const char *path) {
+    FILE *f = fopen(path, "wb");
+    fprintf(f, "P6\n256 192\n255\n");
+    for (int y = 0; y < 192; y++)
+        for (int x = 0; x < 256; x++) {
+            const int nm = vram[0x1800 + y / 8 * 32 + x / 8] + (y & 0xC0) * 4, o = nm * 8 + (y & 7);
+            const uint8_t c = vram[0x2000 + o];
+            int v = vram[o] >> (7 - x % 8) & 1 ? c >> 4 : c & 15;
+            if (!v) v = vreg[7] & 15;
+            fwrite(tms9918_rgb[v], 1, 3, f);
         }
     fclose(f);
 }
@@ -116,7 +159,7 @@ void host_trace(specz80_t *z) { if (ztf) fprintf(ztf, "%.0f %04X\n", (double)zx_
 static void usage(void) {
     fprintf(stderr, "host -roms DIR [-model 48|128|plus2|plus3] [-disk FILE] [-flip] [-tape FILE] [-snap FILE]\n"
                     "     [-key NAME:FROM:TO]... [-type TEXT:FRAME] [-frames N] [-shot N]... [-every N] [-out PREFIX] [-wav FILE]\n"
-                    "     [-log] [-text] [-fdc] [-iolog FILE] [-ztrace FILE] [-swap FILE:FRAME] [-ramdump N] [-asmame] [-pixlog FILE]\n");
+                    "     [-log] [-text] [-fdc] [-iolog FILE] [-ztrace FILE] [-swap FILE:FRAME] [-ramdump N] [-asmame] [-vid]\n");
     exit(2);
 }
 
@@ -148,6 +191,7 @@ int main(int argc, char **argv) {
         const char *a = argv[i], *b = i + 1 < argc ? argv[i + 1] : NULL;
         if (!strcmp(a, "-log")) log = true;
         else if (!strcmp(a, "-text")) text = true;
+        else if (!strcmp(a, "-vid")) vid = true;
         else if (!strcmp(a, "-flip")) flip = true;
         else if (!strcmp(a, "-asmame")) asmame = true;
         else if (!strcmp(a, "-fdc")) fdclog = true;
@@ -161,7 +205,6 @@ int main(int argc, char **argv) {
             else if (!strcmp(a, "-snap")) snapf = b;
             else if (!strcmp(a, "-out")) out = b;
             else if (!strcmp(a, "-wav")) wav = b;
-            else if (!strcmp(a, "-pixlog")) pixf = fopen(b, "wb");
             else if (!strcmp(a, "-iolog")) iof = fopen(b, "w");
             else if (!strcmp(a, "-ztrace")) ztf = fopen(b, "w");
             else if (!strcmp(a, "-frames")) frames = atoi(b);
@@ -209,6 +252,14 @@ int main(int argc, char **argv) {
     snprintf(path, sizeof path, "%s/%s", roms, RN[model]);
     memcpy(rom, load(path, &n), (size_t)n);
     zx_picture = on_picture;
+    for (int i = 0; i < 512; i++) raw[i] = (uint8_t)i;
+    zx.pix = raw_pix;
+    zx.att = raw_att;
+    zx.lut = raw;
+    arc_dac_t dac;
+    arc_dac_init(&dac);
+    if (vid) zxvid_init();
+    memset(vram, 0xA5, sizeof vram);
     zx_init(model, ram, rom);
     zx.as_mame = asmame;
     if (getenv("ZXSHIFT")) zx.z.ct0 += atoi(getenv("ZXSHIFT"));  // (the ULA's place in the frame, tried)
@@ -241,18 +292,26 @@ int main(int argc, char **argv) {
             uint8_t *im = load(swap, &n);
             disk_open(&fdc_disk, disk_mem[1], im, (uint32_t)n, NULL);
         }
-        zx_run(zx.frame_t);
+        const uint32_t per = (uint32_t)((uint64_t)ARC_PCM_PERIOD_T * zx.hz / ARC_CONSOLE_HZ);
+        zx_run(vid ? (int)per : zx.frame_t);
         zxsnd_run();
         zxsnd_frame();
         int16_t s[256];
-        const int have = zxsnd_waiting();
+        int have = zxsnd_waiting();
+        if (vid && have > 100) have = 100;
         zxsnd_take(s, have > 256 ? 256 : have);
+        if (vid) {
+            static uint8_t list[CVF_LIST_MAX];
+            for (int i = have; i < 100; i++) s[i] = i ? s[i - 1] : 0;
+            play(list, zxvid_pcm_list(list, &dac, s));
+        }
         if (wf) fwrite(s, 2, (size_t)have, wf), wn += (uint32_t)have;
         bool take = every && fr % every == every - 1;
         for (int k = 0; k < nshot; k++) take |= shots[k] == fr;
         if (take) {
             snprintf(path, sizeof path, "%s-%05d.ppm", out, fr);
-            shot(path);
+            if (vid) shot_tv(path);
+            else shot(path);
         }
         if (fr == ramdump) {
             snprintf(path, sizeof path, "%s-%05d.ram", out, fr);
@@ -260,7 +319,12 @@ int main(int argc, char **argv) {
             fwrite(ram, 1, sizeof ram, f);
             fclose(f);
         }
-        if (log && fr % 50 == 49)
+        if (vid && log && fr % 59 == 58) {
+            static zxvid_stats_t w;
+            const zxvid_stats_t *v = &zxvid_stats;
+            printf("v %d pics %u same %u busy %u bytes %u heals %u\n", fr, v->pictures - w.pictures, v->same - w.same, v->busy - w.busy, v->bytes - w.bytes, v->heals - w.heals);
+            w = *v;
+        } else if (log && fr % 50 == 49)
             printf("fr %d pc %04X sp %04X 7ffd %02X 1ffd %02X border %d changes %u reads %u trk %d tape %d/%d%s\n", fr, zx.z.pc.w, zx.z.sp.w, zx.p7ffd, zx.p1ffd,
                    zx.border, changes, fdc_reads, fdc_track(), tape_at(), tape_blocks(), tape_playing() ? " playing" : "");
     }
@@ -270,10 +334,11 @@ int main(int argc, char **argv) {
         fwrite(h, 4, 11, wf);
         fclose(wf);
     }
-    if (pixf) fclose(pixf);
     if (iof) fclose(iof);
     if (ztf) fclose(ztf);
     if (text) text_out();
+    if (vid) printf("vid lists %u pictures %u same %u busy %u bytes %u runs %u heals %u longest %u\n", zxvid_stats.lists, zxvid_stats.pictures, zxvid_stats.same,
+                    zxvid_stats.busy, zxvid_stats.bytes, zxvid_stats.runs, zxvid_stats.heals, list_max);
     printf("end pc %04X sp %04X iff %d halt %d changes %u reads %u writes %u pictures %u ram %08X border %d\n", zx.z.pc.w, zx.z.sp.w, zx.z.iff1, zx.z.halt,
            changes, fdc_reads, fdc_disk.writes, pictures, hash(ram, sizeof ram), shot_border);
     return 0;

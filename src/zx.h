@@ -51,10 +51,13 @@ typedef struct {
     uint32_t ear_last;
     uint8_t ear_b;
 
-    // the picture being taken
+    // the picture being taken, in the order of the console's tables: a byte
+    // for each line of a cell, cell by cell, row by row
     int beam;                           // pairs of cells taken so far (line * 16 + pair)
     bool want, taking;                  // want: take the next frame's
-    uint8_t pix[6144], att[6144];       // each line's 32 bytes, and their attributes
+    bool flash;                         // FLASH's phase in it
+    uint8_t *pix, *att;                 // 6144 each: the dots, and their attributes through lut
+    const uint8_t *lut;                 // 512: an attribute as pix's reader wants it, and in FLASH's other phase
 } zx_t;
 
 extern zx_t zx;
