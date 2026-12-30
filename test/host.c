@@ -185,7 +185,7 @@ int main(int argc, char **argv) {
     atexit(free_all);
     const char *roms = NULL, *disk = NULL, *tape = NULL, *snapf = NULL, *out = "shot", *wav = NULL, *swap = NULL, *openf = NULL, *stateout = NULL;
     int file = -1, state_at = -1;
-    int model = -1, frames = 500, every = 0, ramdump = -1, nkey = 0, nshot = 0, swap_at = -1, wait = 0;
+    int model = -1, frames = 500, every = 0, ramdump = -1, nkey = 0, nshot = 0, swap_at = -1, wait = 0, slice = 0;
     bool log = false, text = false, flip = false, asmame = false, fdclog = false;
     static struct { int k, from, to; } keys[1024];
     static int shots[256];
@@ -214,6 +214,7 @@ int main(int argc, char **argv) {
             else if (!strcmp(a, "-ztrace")) ztf = fopen(b, "w");
             else if (!strcmp(a, "-frames")) frames = atoi(b);
             else if (!strcmp(a, "-stateout")) stateout = b;         // (what -state saved: for test/bench.c)
+            else if (!strcmp(a, "-slice")) slice = atoi(b);     // (the machine run so many clocks at a time)
             else if (!strcmp(a, "-wait")) wait = atoi(b);       // (frames before the first key: the disk is elsewhere in its turn)
             else if (!strcmp(a, "-every")) every = atoi(b);
             else if (!strcmp(a, "-state")) state_at = atoi(b);
@@ -350,7 +351,8 @@ int main(int argc, char **argv) {
         }
         if (openf && fr >= wait) typist_frame();
         const uint32_t per = (uint32_t)((uint64_t)ARC_PCM_PERIOD_T * zx.hz / ARC_CONSOLE_HZ);
-        zx_run(vid ? (int)per : zx.frame_t);
+        if (slice) for (int left = zx.frame_t; left > 0; left -= slice) zx_run(left < slice ? left : slice);
+        else zx_run(vid ? (int)per : zx.frame_t);
         zxsnd_run();
         zxsnd_frame();
         int16_t s[256];

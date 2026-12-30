@@ -464,6 +464,14 @@ static void state_load(void) {
 }
 
 static void menu_step(void) {
+    static int saving;                  // lists until it's done: SAVING is on the screen first
+    if (saving) {
+        if (!--saving) {
+            state_save();
+            menu_draw();
+        }
+        return;
+    }
     const uint8_t s = steps();
     const bool go = pressed & (CVIN_FIRE_L | CVIN_FIRE_R);
     if (keyed == CVIN_HASH || menu_asked) {
@@ -491,7 +499,10 @@ static void menu_step(void) {
         }
         break;
     case M_SAVE:
-        if (go) state_save();
+        if (go) {
+            said = "SAVING";
+            saving = 10;
+        }
         break;
     case M_LOAD:
         if (go) state_load();
@@ -643,7 +654,10 @@ int main(void) {
             continue;
         }
         const uint32_t f = cvf_frames();
-        if (at == AT_RUN) {
+        static bool ran;                    // (a list made on a page may take its time: a disk is read there)
+        const bool was = ran;
+        ran = at == AT_RUN;
+        if (ran && was) {
             if (seen && f != seen + 1) late_lists += f - seen - 1;
             run_lists += f - seen;
         }

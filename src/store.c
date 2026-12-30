@@ -59,10 +59,18 @@ bool store_start(void) {
     return true;
 }
 
+// The card has one file open at a time, so opening any other closes the .sav:
+// a track written after that would land in the other file.
+static bool sav_open;
+static int open_file(const fs_file_t *f) {
+    sav_open = false;
+    return fs_open(&fs, f);
+}
+
 // a whole file into AT_FILE: its size, or 0
 static uint32_t read_file(const fs_file_t *f) {
     if (f->is_dir || !f->size || f->size > FILE_MAX) return 0;
-    if (fs_open(&fs, f) != FS_OK) return 0;
+    if (open_file(f) != FS_OK) return 0;
     const uint32_t n = (uint32_t)f->size;
     for (uint32_t k = 0; k * 512 < n; k++) {
         if (k % 32 == 0) cvf_task(time_us_32());
@@ -262,7 +270,6 @@ static struct {
     int block;                          // being written, and which sector of it is next
     uint32_t sect;
 } dr;
-static bool sav_open;
 
 static uint32_t check(const uint8_t *p, uint32_t n) {
     uint32_t h = 2166136261u;
@@ -300,7 +307,7 @@ static bool our_file(const store_file_t *d, const char *ext, uint32_t size, bool
     *made = false;
     sav_open = false;
     if (fs_create(&fs, store_folder[0] ? store_folder : "/", name, n, make ? size : 0, &f, made) != FS_OK) return false;
-    return f.size == size && fs_open(&fs, &f) == FS_OK;
+    return f.size == size && open_file(&f) == FS_OK;
 }
 
 static uint32_t block_sec(int k) { return 2 + (dr.slot[k] - 1u) * TRACK_SECS; }     // where a track is in the file
@@ -647,7 +654,7 @@ static bool opts_open(bool make) {
         if (fs_mkdir(&fs, "/", d, m, &df, &dm) != FS_OK) return false;
         r = fs_create(&fs, HOME, name, n, OPTS_SECTORS * 512, &f, &made);
     }
-    if (r != FS_OK || f.size != OPTS_SECTORS * 512 || fs_open(&fs, &f) != FS_OK) return false;
+    if (r != FS_OK || f.size != OPTS_SECTORS * 512 || open_file(&f) != FS_OK) return false;
     if (made) {
         memset(sec, 0, sizeof sec);
         for (uint32_t k = 0; k < OPTS_SECTORS; k++)

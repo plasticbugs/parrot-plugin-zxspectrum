@@ -357,7 +357,7 @@ if wanted zx-card; then
     CARD_MB=160
     card "MS-DOS FAT16:MBRSPUD:zx" "$F/BIOS/plus3.rom=/BIOS/any name.rom" "$F/BIOS/plus3.rom=/BIOS/plus3.rom" "$F/BIOS/48.rom=/BIOS/48.rom" "$F/ZX/Disk.dsk=/ZX/Disk.dsk" \
         "$F/ZX/Custom.tzx=/ZX/Custom.tzx" "$F/ZX Spectrum/Zipped (Europe).zip=/ZX Spectrum/Zipped (Europe).zip"
-    PC_CARD=$out/card-zx.cdr PC_OPEN='/ZX/Disk.dsk' PC_END=9000 PC_SCRIPT="4000:key=# 4100:key= 4300:joy=down 4400:joy= 4500:joy=down 4600:joy= 4700:joy=fire 4800:joy= 5600:key=# 5700:key=" \
+    PC_CARD=$out/card-zx.cdr PC_OPEN='/ZX/Disk.dsk' PC_END=16000 PC_SCRIPT="5000:key=# 5100:key= 5300:joy=up 5400:joy= 5600:joy=fire 5700:joy= 11000:key=# 11100:key= 11300:joy=down 11400:joy= 11500:joy=down 11600:joy= 11700:joy=fire 11800:joy= 13500:key=# 13600:key=" \
         run zx-card "$kit/src" 'note "ZX Spectrum' '!FAIL' 'back to the menu'
     PC_CARD=$out/card-zx.cdr PC_OPEN='/ZX Spectrum/Zipped (Europe).zip' PC_END=6000 run zx-zip "$kit/src" 'note "ZX Spectrum' '!FAIL' 'back to the menu'
     PC_CARD=$out/card-zx.cdr PC_OPEN='/ZX/Custom.tzx' PC_END=6000 run zx-tape "$kit/src" 'note "ZX Spectrum' '!FAIL' 'back to the menu'
@@ -369,6 +369,12 @@ if wanted zx-card; then
         rm -f "$out/got.sav" "$out/got.dsk"
         card_get zx "$n.sav" "$out/got.sav" && card_get zx "/ZX/Disk.dsk" "$out/got.dsk" &&
             python3 -I "$kit/test/files/checksav.py" "$out/got.sav" "$out/got.dsk" "$F/ZX/Disk.dsk" || { echo "  FAIL: $n.sav"; status=1; }
+    done
+    # (it was started again after its first save: the second must not land in
+    # a ROM's file, the last one opened)
+    for n in "any name" plus3 48; do
+        r=plus3; [ "$n" = 48 ] && r=48
+        card_get zx "/BIOS/$n.rom" "$out/got.rom" && cmp "$out/got.rom" "$F/BIOS/$r.rom" || { echo "  FAIL: $n.rom changed on the card"; status=1; }
     done
     card_get zx "/ZX/Disk.state" "$out/got.state" && [ "$(head -c 8 "$out/got.state")" = ZXSTATE1 ] || { echo "  FAIL: the saved state"; status=1; }
 fi
