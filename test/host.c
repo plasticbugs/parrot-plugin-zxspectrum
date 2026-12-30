@@ -184,7 +184,7 @@ static void key(int k, bool down) {
 int main(int argc, char **argv) {
     atexit(free_all);
     const char *roms = NULL, *disk = NULL, *tape = NULL, *snapf = NULL, *out = "shot", *wav = NULL, *swap = NULL, *openf = NULL;
-    int file = -1;
+    int file = -1, state_at = -1;
     int model = -1, frames = 500, every = 0, ramdump = -1, nkey = 0, nshot = 0, swap_at = -1;
     bool log = false, text = false, flip = false, asmame = false, fdclog = false;
     static struct { int k, from, to; } keys[1024];
@@ -214,6 +214,7 @@ int main(int argc, char **argv) {
             else if (!strcmp(a, "-ztrace")) ztf = fopen(b, "w");
             else if (!strcmp(a, "-frames")) frames = atoi(b);
             else if (!strcmp(a, "-every")) every = atoi(b);
+            else if (!strcmp(a, "-state")) state_at = atoi(b);
             else if (!strcmp(a, "-ramdump")) ramdump = atoi(b);
             else if (!strcmp(a, "-shot") && nshot < 256) shots[nshot++] = atoi(b);
             else if (!strcmp(a, "-swap")) {
@@ -316,6 +317,25 @@ int main(int argc, char **argv) {
         for (int k = 0; k < nkey; k++) {
             if (fr == keys[k].from) key(keys[k].k, true);
             if (fr == keys[k].to) key(keys[k].k, false);
+        }
+        if (state_at >= 0 && fr == state_at) {          // saved, run on, restored: the same again?
+            static uint8_t st[SNAP_STATE];
+            const uint32_t sn2 = snap_save(st);
+            uint32_t h[2];
+            for (int k = 0; k < 2; k++) {
+                if (k) {
+                    zx_init(model, ram, roms4);
+                    if (snap_state_model(st) != model || !snap_restore(st, sn2)) { printf("FAIL: the state\n"); return 4; }
+                }
+                for (const uint32_t to = zx.frames + 100; zx.frames < to;) {
+                    const uint32_t f = zx.frames;
+                    while (zx.frames == f) zx_run(1);
+                    zxsnd_run();
+                    zxsnd_drop();
+                }
+                h[k] = hash(ram, sizeof ram) ^ zx.z.pc.w ^ (uint32_t)zx.z.sp.w << 16;
+            }
+            printf("state %s: %08X %08X\n", h[0] == h[1] ? "the same" : "FAIL", h[0], h[1]);
         }
         if (fr == swap_at) {
             uint8_t *im = load(swap, &n);

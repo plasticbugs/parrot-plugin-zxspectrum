@@ -240,7 +240,9 @@ typedef struct {
     uint8_t i, rr, r7, im, iff1, iff2, halt, q;
     int32_t t, tape;
     uint8_t ay[16];
-    int64_t fdc_ago;                    // the disk controller's times are from here
+    uint64_t zt;                        // zx.t, that the disk controller's times are in
+    uint32_t frames;
+    int32_t ei;
     uint8_t fdc[FDC_STATE_MAX];
 } state_t;
 _Static_assert(sizeof(state_t) <= 512, "one sector of the card");
@@ -272,7 +274,9 @@ uint32_t snap_save(uint8_t *to) {
     s.t = z->t;
     s.tape = tape_at();
     memcpy(s.ay, zx.ay.regs, 16);
-    s.fdc_ago = (int64_t)fdc_now();
+    s.zt = zx.t;
+    s.frames = zx.frames;
+    s.ei = z->ei_t;
     memcpy(s.fdc, &fdc_state, fdc_state_size);
     memset(to, 0, 512);
     memcpy(to, &s, sizeof s);
@@ -291,6 +295,12 @@ bool snap_restore(const uint8_t *d, uint32_t n) {
     memcpy(&s, d, sizeof s);
     if (memcmp(s.magic, MAGIC, 8) || s.model != zx.model || s.t < 0 || s.t >= zx.frame_t) return false;
     memcpy(zx.ram, d + 512, 0x20000);
+    zx.t = s.zt;
+    zx.frames = s.frames;
+    z->t = s.t;
+    z->ei_t = s.ei;
+    zx.taking = false;
+    zxsnd_reset();
     zx.p7ffd = s.p7ffd;
     zx.p1ffd = s.p1ffd;
     zx.border = s.border;
@@ -307,7 +317,7 @@ bool snap_restore(const uint8_t *d, uint32_t n) {
     z->q = s.q;
     if (zx_paged()) set_ay(s.latch, s.ay);
     tape_go(s.tape);
-    fdc_state_from(s.fdc, s.fdc_ago);
+    memcpy(&fdc_state, s.fdc, fdc_state_size);
     fdc_disk.flip = s.flip;
     zx_paging();
     return true;

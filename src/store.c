@@ -303,7 +303,7 @@ static bool our_file(const store_file_t *d, const char *ext, uint32_t size, bool
 static uint32_t block_sec(int k) {      // where a track is in the file
     return 2 + (uint32_t)(fdc_disk.sides == 2 ? k : k / 2) * TRACK_SECS;
 }
-static uint32_t sav_size(void) { return 512 * (2 + (uint32_t)DISK_TRACKS * fdc_disk.sides * TRACK_SECS); }
+static uint32_t sav_size(void) { return 512 * (2 + (uint32_t)(fdc_disk.tracks > 43 ? DISK_TRACKS : 43) * fdc_disk.sides * TRACK_SECS); }
 
 static bool sav_find(bool make) {
     if (sav_open) return true;
@@ -362,7 +362,7 @@ static bool sav_write(void) {
     }
     if (dr.block < 0) {
         for (int k = 0; k < 2 * DISK_TRACKS; k++) {
-            if (!(fdc_disk.dirty[k >> 3] >> (k & 7) & 1)) continue;
+            if (!(fdc_disk.dirty[k >> 3] >> (k & 7) & 1) || (block_sec(k) + TRACK_SECS) * 512 > sav_size()) continue;
             fdc_disk.dirty[k >> 3] &= (uint8_t)~(1 << (k & 7));     // (written again meanwhile, it's set again)
             dr.block = k;
             dr.sect = 0;

@@ -27,4 +27,3 @@ extern void (*fdc_host_log)(const char *what, const uint8_t *b, int n);
 extern struct fdc_state fdc_state;      // (a saved state keeps it)
 enum { FDC_STATE_MAX = 256 };
 extern const uint32_t fdc_state_size;
-void fdc_state_from(const uint8_t *s, int64_t then);    // one kept when fdc_now() was then

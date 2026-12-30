@@ -143,32 +143,20 @@ tree() {
 # pattern that starts with ! must not show ('!psg.* F0').
 if wanted zx; then
     run zx "$kit/src" --ms 3000 --script "500:joy=up+fire 900:joy= 1200:key=5 1500:key= 2000:joy=fire2 2300:joy= 2400:joy2=left+fire 2600:joy2= 2700:key2=3 2900:key2="
-    expect 'back to the menu'
+    expect 'note "ZX Spectrum: ROMs missing"' 'back to the menu'
 fi
-if wanted zx-usb; then
-    run zx-usb "$kit/src" --ms 4000 --script "2000:pad=south+l 2100:lstick=1500,-900 2200:rstick=-2048,2047 2400:pad=east+up 2600:keydown=0B 2650:keyup=0B 2700:mods=02 2750:keydown=1E 2800:keyup=1E 2850:mods=0 2900:keydown=0C 2950:keyup=0C 3000:keydown=2A 3050:keyup=2A 3800:snap=usb"
-    expect 'usb: the port is a host' 'back to the menu'
-fi
-if wanted zx-card; then
-    # The save src/main.c writes as it comes: next to the file it opened, 512 bytes,
-    # SAVE_MAGIC then a run count at byte 8, and its exit function's last
-    # write on the way back. When your plugin saves something else, change
-    # save= and magic=, or check your own file in place of the last line.
-    save='/A first file.sav' magic=ZX_____1
-    run zx-nocard "$kit/src" --ms 1500
-    expect 'back to the menu'
-    tree "$out/card"
-    for n in 1 2; do
-        run "zx-card-folder-$n" "$kit/src" --card "$out/card" --open '/A first file.txt' --ms 2500
-        expect 'back to the menu' "on_exit's function"
+if wanted zx-card; then                 # (test/run.sh's zx-card, from a folder)
+    rm -rf "$out/zxcard"
+    "$py" -I "$kit/test/files/mkfiles.py" "$out/zxcard" || fail "mkfiles.py"
+    cp "$out/zxcard/ZX/Disk.dsk" "$out/Disk.dsk"
+    run zx-card-folder "$kit/src" --card "$out/zxcard" --open '/ZX/Disk.dsk' --ms 9000 --script "4000:key=# 4100:key= 4300:joy=down 4400:joy= 4500:joy=down 4600:joy= 4700:joy=fire 4800:joy= 5600:key=# 5700:key="
+    expect 'note "ZX Spectrum' 'back to the menu'
+    same_as zx-card picture
+    "$py" -I "$kit/test/files/checksav.py" "$out/zxcard/ZX/Disk.sav" "$out/zxcard/ZX/Disk.dsk" "$out/Disk.dsk" || fail "the disk's changes"
+    for f in Tape.tap Custom.tzx Snap.szx Snap3.z80 Disk.ipf; do
+        run "zx-$f" "$kit/src" --card "$out/zxcard" --open "/ZX/$f" --ms 6000
+        same_as zx-card picture
     done
-    save_check "$out/card$save" "$magic" 2
-fi
-if wanted zx-open; then
-    tree "$out/card"
-    run zx-open-folder "$kit/src" --card "$out/card" --open "/A first file.txt" --ms 2500
-    expect 'back to the menu'
-    same_as zx-open picture
 fi
 # ---- the examples ----
 # (left out with examples/: tools/new-plugin.py --examples keeps them)

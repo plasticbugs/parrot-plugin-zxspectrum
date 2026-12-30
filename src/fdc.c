@@ -546,11 +546,3 @@ void fdc_data_w(uint8_t v) {
 }
 
 // a state kept at another time: its times moved to now
-void fdc_state_from(const uint8_t *s, int64_t then) {
-    memcpy(&f, s, sizeof f);
-    const uint64_t d = fdc_now() - (uint64_t)then;
-    for (int i = 0; i < 4; i++) f.seek_t[i] += d;
-    f.motor_t += d;
-    f.ready_t += d;
-    f.last_t += d;
-}

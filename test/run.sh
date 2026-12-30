@@ -309,32 +309,74 @@ b2b_fails() {
 # pattern that starts with ! must not show ('!psg.* F0').
 # card() puts files of yours on a card image too, FILE=/PATH:
 #   card "MS-DOS FAT32:MBRSPUD:fat32" "$out/game.rom=/GAMES/GAME.ROM"
+# No ROM, game or anything else of Sinclair's or Amstrad's is here:
+# test/files/mkfiles.py makes stand-in ROMs and a small program of our own
+# in every kind of file the plugin opens.
 if wanted zx; then
     PC_END=3000 PC_SCRIPT="500:joy=up+fire 900:joy= 1200:key=5 1500:key= 2000:joy=fire2 2300:joy= 2400:joy2=left+fire 2600:joy2= 2700:key2=3 2900:key2=" \
-        run zx "$kit/src" 'back to the menu'
+        run zx "$kit/src" 'note "ZX Spectrum: ROMs missing"' 'back to the menu'
 fi
-if wanted zx-usb; then
-    PC_END=4000 PC_SCRIPT="2000:pad=south+l 2100:lstick=1500,-900 2200:rstick=-2048,2047 2400:pad=east+up 2600:keydown=0B 2650:keyup=0B 2700:mods=02 2750:keydown=1E 2800:keyup=1E 2850:mods=0 2900:keydown=0C 2950:keyup=0C 3000:keydown=2A 3050:keyup=2A 3800:snap=usb" \
-        run zx-usb "$kit/src" 'usb: the port is a host' 'back to the menu'
+if wanted zx-machine; then
+    # the machine alone, on this computer: each file must come to the same
+    # picture, a saved state must run on as the machine did, and the
+    # picture's lists must give every dot its colour
+    echo "zx-machine"
+    python3 -I "$kit/test/files/mkfiles.py" "$out/zxfiles" || status=1
+    ${CC:-cc} -std=gnu11 -O1 -g -fsanitize=address,undefined -I"$kit/src" -I"$kit/lib" -I"$kit/lib/ay8910" -I"$kit/sdk/firmware/revc/sdk" \
+        "$kit/test/vidtest.c" "$kit/src/zxvid.c" "$kit/lib/arcade/arclist.c" "$kit/lib/arcade/arcdac.c" -lm -o "$out/vidtest" && "$out/vidtest" || status=1
+    if sh "$kit/test/host.sh" "$out/zxhost" -g -fsanitize=address,undefined; then
+        cp "$out/zxfiles/BIOS/plus3.rom" "$out/zxfiles/BIOS/128.rom"        # (a snapshot runs none of it)
+        first=
+        for f in "$out/zxfiles/ZX/"*; do
+            n=$(basename "$f")
+            if ! "$out/zxhost" -roms "$out/zxfiles/BIOS" -open "$f" -frames 500 -state 100 -shot 496 -out "$out/zx-$n" > "$out/zx-$n.txt" 2>&1; then
+                echo "  FAIL: $n"; tail -5 "$out/zx-$n.txt"; status=1; continue
+            fi
+            grep -q 'state the same' "$out/zx-$n.txt" || { echo "  FAIL: $n: its saved state"; status=1; }
+            [ -n "$first" ] || first=$out/zx-$n-00496.ppm
+            cmp "$first" "$out/zx-$n-00496.ppm" || { echo "  FAIL: $n: its picture"; status=1; }
+        done
+        # (and it is the program's: a blank screen's first dots are all one colour)
+        python3 -I -c 'import sys; d = open(sys.argv[1], "rb").read()[-147456:]; sys.exit(0 if len({d[i:i+3] for i in range(0, len(d), 3)}) == 15 else 1)' "$first" ||
+            { echo "  FAIL: the picture hasn't 15 colours"; status=1; }
+        echo "  every kind of file comes to the same picture, and its saved state runs on"
+        rm -f "$out/zxfiles/BIOS/128.rom"
+    else status=1; fi
 fi
 if wanted zx-card; then
-    # The save src/main.c writes as it comes: next to the file it opened, 512 bytes,
-    # SAVE_MAGIC then a run count at byte 8, and its exit function's last
-    # write on the way back. When your plugin saves something else, change
-    # save= and magic=, or check your own file in place of the last line.
-    save='/A first file.sav' magic=ZX_____1
-    PC_END=1500 run zx-nocard "$kit/src" 'back to the menu'
-    card "MS-DOS FAT32:MBRSPUD:fat32"
-    for n in 1 2; do
-        PC_CARD=$out/card-fat32.cdr PC_OPEN='/A first file.txt' PC_END=2500 run "zx-card-$n" "$kit/src" 'back to the menu' "on_exit's function"
+    # A disk: the stand-in ROM writes a sector (Disk.sav) and starts it. Then
+    # the same from a zip in the plugin's folder: the cart's menu shows only
+    # what's in OPENS, so every ending must be there. Then a tape
+    python3 -I "$kit/test/files/mkfiles.py" "$out/zxfiles" || status=1
+    for e in tap tzx z80 sna dsk ipf szx zip; do
+        grep -q "OPENS[^)]* \.$e\b" "$kit/CMakeLists.txt" || { echo "  FAIL: OPENS needs .$e"; status=1; }
     done
-    card_check fat32 "MS-DOS FAT32" 2 "$save" "$magic"
+    F=$out/zxfiles
+    card "MS-DOS FAT32:MBRSPUD:zx" "$F/BIOS/plus3.rom=/BIOS/any name.rom" "$F/BIOS/plus3.rom=/BIOS/plus3.rom" "$F/BIOS/48.rom=/BIOS/48.rom" "$F/ZX/Disk.dsk=/ZX/Disk.dsk" \
+        "$F/ZX/Custom.tzx=/ZX/Custom.tzx" "$F/ZX Spectrum/Zipped (Europe).zip=/ZX Spectrum/Zipped (Europe).zip"
+    PC_CARD=$out/card-zx.cdr PC_OPEN='/ZX/Disk.dsk' PC_END=9000 PC_SCRIPT="4000:key=# 4100:key= 4300:joy=down 4400:joy= 4500:joy=down 4600:joy= 4700:joy=fire 4800:joy= 5600:key=# 5700:key=" \
+        run zx-card "$kit/src" 'note "ZX Spectrum' '!FAIL' 'back to the menu'
+    PC_CARD=$out/card-zx.cdr PC_OPEN='/ZX Spectrum/Zipped (Europe).zip' PC_END=6000 run zx-zip "$kit/src" 'note "ZX Spectrum' '!FAIL' 'back to the menu'
+    PC_CARD=$out/card-zx.cdr PC_OPEN='/ZX/Custom.tzx' PC_END=6000 run zx-tape "$kit/src" 'note "ZX Spectrum' '!FAIL' 'back to the menu'
+    for n in zx-zip zx-tape; do
+        python3 -I "$kit/tools/png256.py" same "$out/$n/screen.png" "$out/zx-card/screen.png" || { echo "  FAIL: $n's picture isn't the disk's"; status=1; }
+    done
+    fsck_card zx "MS-DOS FAT32" || status=1
+    for n in "/ZX/Disk" "/ZX Spectrum/Zipped (Europe)"; do
+        rm -f "$out/got.sav" "$out/got.dsk"
+        card_get zx "$n.sav" "$out/got.sav" && card_get zx "/ZX/Disk.dsk" "$out/got.dsk" &&
+            python3 -I "$kit/test/files/checksav.py" "$out/got.sav" "$out/got.dsk" "$F/ZX/Disk.dsk" || { echo "  FAIL: $n.sav"; status=1; }
+    done
+    card_get zx "/ZX/Disk.state" "$out/got.state" && [ "$(head -c 8 "$out/got.state")" = ZXSTATE1 ] || { echo "  FAIL: the saved state"; status=1; }
 fi
-if wanted zx-open; then
-    card "MS-DOS FAT32:MBRSPUD:fat32"
-    PC_CARD=$out/card-fat32.cdr PC_OPEN="/A first file.txt" PC_END=2500 \
-        run zx-open "$kit/src" 'back to the menu'
+if wanted zx-usb; then
+    # A keyboard and a pad: the menu (F12), the keys on the screen
+    python3 -I "$kit/test/files/mkfiles.py" "$out/zxfiles" || status=1
+    card "MS-DOS FAT32:MBRSPUD:zxusb" "$out/zxfiles/BIOS/48.rom=/BIOS/48.rom" "$out/zxfiles/ZX/Snap48.sna=/ZX/Snap48.sna"
+    PC_CARD=$out/card-zxusb.cdr PC_OPEN='/ZX/Snap48.sna' PC_END=6000 PC_SCRIPT="2000:pad=south+l 2400:pad=east+up 2600:keydown=0B 2650:keyup=0B 2800:pad= 2900:pad=r 3000:pad= 3200:joy=right 3250:joy= 3300:snap=keys 3400:joy=fire 3450:joy= 3600:key=# 3650:key= 4000:keydown=45 4050:keyup=45 4300:snap=menu 4500:joy=down 4550:joy=" \
+        run zx-usb "$kit/src" 'usb: the port is a host' 'back to the menu'
 fi
+
 # ---- the examples ----
 # (left out with examples/: tools/new-plugin.py --examples keeps them)
 

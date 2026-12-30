@@ -36,6 +36,7 @@ static int row;                         // the next row of cells to look at (24:
 static struct { uint16_t at; uint16_t n; } q[2 * 66];
 static int qn, qi;
 static uint8_t want_p[256], want_c[256];    // the row's bytes as they will be
+static int fresh;                       // rows never sent: all of each, whatever the console has
 static int heal_at;                     // where the writing again has got to
 
 static uint8_t *mirror(uint16_t at) { return at < AT_COL ? &vp[at] : &vc[at - AT_COL]; }
@@ -72,6 +73,16 @@ static ZX_HOT void look(int r) {
     bool any = false;
     const int base = r * 256;
     qn = qi = 0;
+    if (fresh) {
+        fresh--;
+        memcpy(want_p, cur[0] + base, 256);
+        memcpy(want_c, cur[1] + base, 256);
+        memset(mp, 0xFF, sizeof mp);
+        queue_runs(mp, (uint16_t)(AT_PAT + base));
+        queue_runs(mp, (uint16_t)(AT_COL + base));
+        changed = true;
+        return;
+    }
     for (int c = 0; c < 32; c++) {
         const int o = base + c * 8;
         const uint32_t *p = (const uint32_t *)(const void *)(cur[0] + o), *k = (const uint32_t *)(const void *)(cur[1] + o);
@@ -331,6 +342,7 @@ void zxvid_init(void) {
     memset(vp, 0, sizeof vp);
     memset(vc, 0x11, sizeof vc);
     heal_at = 0;
+    fresh = 24;
     zx.pix = cap[0];
     zx.att = cap[1];
     zx.lut = lut;
