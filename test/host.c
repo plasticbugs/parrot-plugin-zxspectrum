@@ -185,7 +185,7 @@ int main(int argc, char **argv) {
     atexit(free_all);
     const char *roms = NULL, *disk = NULL, *tape = NULL, *snapf = NULL, *out = "shot", *wav = NULL, *swap = NULL, *openf = NULL;
     int file = -1, state_at = -1;
-    int model = -1, frames = 500, every = 0, ramdump = -1, nkey = 0, nshot = 0, swap_at = -1;
+    int model = -1, frames = 500, every = 0, ramdump = -1, nkey = 0, nshot = 0, swap_at = -1, wait = 0;
     bool log = false, text = false, flip = false, asmame = false, fdclog = false;
     static struct { int k, from, to; } keys[1024];
     static int shots[256];
@@ -213,6 +213,7 @@ int main(int argc, char **argv) {
             else if (!strcmp(a, "-iolog")) iof = fopen(b, "w");
             else if (!strcmp(a, "-ztrace")) ztf = fopen(b, "w");
             else if (!strcmp(a, "-frames")) frames = atoi(b);
+            else if (!strcmp(a, "-wait")) wait = atoi(b);       // (frames before the first key: the disk is elsewhere in its turn)
             else if (!strcmp(a, "-every")) every = atoi(b);
             else if (!strcmp(a, "-state")) state_at = atoi(b);
             else if (!strcmp(a, "-ramdump")) ramdump = atoi(b);
@@ -341,7 +342,7 @@ int main(int argc, char **argv) {
             uint8_t *im = load(swap, &n);
             disk_open(&fdc_disk, disk_mem[1], im, (uint32_t)n, NULL);
         }
-        if (openf) typist_frame();
+        if (openf && fr >= wait) typist_frame();
         const uint32_t per = (uint32_t)((uint64_t)ARC_PCM_PERIOD_T * zx.hz / ARC_CONSOLE_HZ);
         zx_run(vid ? (int)per : zx.frame_t);
         zxsnd_run();

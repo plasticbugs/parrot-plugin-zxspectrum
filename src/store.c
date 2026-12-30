@@ -243,17 +243,20 @@ const uint8_t *const *store_rom(int m, uint8_t *fast) {
 
 // ---- what a game writes: NAME.sav -------------------------------------------------------------
 // The first sector: who it is, and the image's size and check. The second:
-// a bit for each track that changed. Then the tracks in their places, as
-// disk.h keeps them, those that changed.
+// for each track (track * 2 + side) its place in the file + 1, 0 for one
+// that didn't change. Then the places, a track in each as disk.h keeps it:
+// 72 at most, for a file that a card in clusters of 4K can have (fsro.c).
 #define SAV_MAGIC "ZXDSK_1"
 #define TRACK_SECS (DISK_BLOCK / 512)
+#define SLOTS_MAX  72
 typedef struct {
     char magic[8];
     uint32_t size, sum;
 } sav_head_t;
 static struct {
     uint32_t size, sum;                 // of the image as it came
-    uint8_t dirty[sizeof fdc_disk.dirty], kept[sizeof fdc_disk.dirty];  // being written, and in the file
+    uint8_t slot[2 * DISK_TRACKS];      // each track's place in the file + 1
+    int slots, used;                    // places: all, and those taken
     uint32_t writes_seen, rest_us;      // when it last changed
     bool changed, failed;
     int block;                          // being written, and which sector of it is next
@@ -300,10 +303,8 @@ static bool our_file(const store_file_t *d, const char *ext, uint32_t size, bool
     return f.size == size && fs_open(&fs, &f) == FS_OK;
 }
 
-static uint32_t block_sec(int k) {      // where a track is in the file
-    return 2 + (uint32_t)(fdc_disk.sides == 2 ? k : k / 2) * TRACK_SECS;
-}
-static uint32_t sav_size(void) { return 512 * (2 + (uint32_t)(fdc_disk.tracks > 43 ? DISK_TRACKS : 43) * fdc_disk.sides * TRACK_SECS); }
+static uint32_t block_sec(int k) { return 2 + (dr.slot[k] - 1u) * TRACK_SECS; }     // where a track is in the file
+static uint32_t sav_size(void) { return 512 * (2 + (uint32_t)dr.slots * TRACK_SECS); }
 
 static bool sav_find(bool make) {
     if (sav_open) return true;
@@ -325,6 +326,8 @@ static void sav_load(void) {
     dr.size = size;
     dr.sum = sum;
     dr.block = -1;
+    dr.slots = (fdc_disk.tracks > 43 ? DISK_TRACKS : 43) * fdc_disk.sides;
+    if (dr.slots > SLOTS_MAX) dr.slots = SLOTS_MAX;
     sav_open = false;
     if (!sav_find(false)) return;
     sav_head_t h;
@@ -332,9 +335,11 @@ static void sav_load(void) {
     memcpy(&h, sec, sizeof h);
     if (memcmp(h.magic, SAV_MAGIC, 8) || h.size != dr.size || h.sum != dr.sum) return;
     if (!cvsd_read(fs_lba(&fs, 1), sec)) return;
-    memcpy(dr.kept, sec, sizeof dr.kept);
+    memcpy(dr.slot, sec, sizeof dr.slot);
     for (int k = 0; k < 2 * DISK_TRACKS; k++) {
-        if (!(dr.kept[k >> 3] >> (k & 7) & 1) || (fdc_disk.sides == 1 && (k & 1))) continue;
+        if (dr.slot[k] > dr.slots) dr.slot[k] = 0;
+        if (!dr.slot[k]) continue;
+        if (dr.slot[k] > dr.used) dr.used = dr.slot[k];
         cvf_task(time_us_32());
         for (uint32_t i = 0; i < TRACK_SECS; i++) cvsd_read(fs_lba(&fs, block_sec(k) + i), AT_DISK + (uint32_t)k * DISK_BLOCK + i * 512);
         disk_track_t *t = disk_track(&fdc_disk, k >> 1, k & 1);
@@ -362,8 +367,15 @@ static bool sav_write(void) {
     }
     if (dr.block < 0) {
         for (int k = 0; k < 2 * DISK_TRACKS; k++) {
-            if (!(fdc_disk.dirty[k >> 3] >> (k & 7) & 1) || (block_sec(k) + TRACK_SECS) * 512 > sav_size()) continue;
+            if (!(fdc_disk.dirty[k >> 3] >> (k & 7) & 1)) continue;
             fdc_disk.dirty[k >> 3] &= (uint8_t)~(1 << (k & 7));     // (written again meanwhile, it's set again)
+            if (!dr.slot[k]) {
+                if (dr.used == dr.slots) {
+                    why = "THE DISK CHANGED TOO MUCH TO SAVE";
+                    continue;
+                }
+                dr.slot[k] = (uint8_t)++dr.used;
+            }
             dr.block = k;
             dr.sect = 0;
             break;
@@ -373,14 +385,11 @@ static bool sav_write(void) {
         const int k = dr.block;
         memcpy(sec, AT_DISK + (uint32_t)k * DISK_BLOCK + dr.sect * 512, 512);
         if (fs_write_sec(&fs, block_sec(k) + dr.sect, sec) != FS_OK) dr.failed = true;
-        if (++dr.sect == TRACK_SECS) {
-            dr.kept[k >> 3] |= (uint8_t)(1 << (k & 7));
-            dr.block = -1;
-        }
+        if (++dr.sect == TRACK_SECS) dr.block = -1;
         return true;
     }
     memset(sec, 0, sizeof sec);
-    memcpy(sec, dr.kept, sizeof dr.kept);
+    memcpy(sec, dr.slot, sizeof dr.slot);
     bool ok = fs_write_sec(&fs, 1, sec) == FS_OK;
     sav_head_t h = {.size = dr.size, .sum = dr.sum};
     memcpy(h.magic, SAV_MAGIC, 8);

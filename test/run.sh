@@ -187,7 +187,7 @@ card() (
     while [ $i -le 60 ]; do echo "Line $i of a story long enough to scroll, and to wrap around the screen's 30 columns." >> "$tree/NOTES/Long story.txt"; i=$((i + 1)); done
     case $fsname in "MS-DOS FAT16") fs=fat16 ;; "MS-DOS FAT32") fs=fat32 ;; *) fs=exfat ;; esac
     case $layout in GPT*) lay=gpt ;; *) lay=mbr ;; esac
-    "$kit/tools/mkcard.sh" "$tree" "$out/card-$cname.cdr" $fs $lay
+    "$kit/tools/mkcard.sh" "$tree" "$out/card-$cname.cdr" $fs $lay ${CARD_MB:-64}
 )
 
 # hdiutil detach, again with -force if the disk is busy (Spotlight, or
@@ -352,7 +352,10 @@ if wanted zx-card; then
         grep -q "OPENS[^)]* \.$e\b" "$kit/CMakeLists.txt" || { echo "  FAIL: OPENS needs .$e"; status=1; }
     done
     F=$out/zxfiles
-    card "MS-DOS FAT32:MBRSPUD:zx" "$F/BIOS/plus3.rom=/BIOS/any name.rom" "$F/BIOS/plus3.rom=/BIOS/plus3.rom" "$F/BIOS/48.rom=/BIOS/48.rom" "$F/ZX/Disk.dsk=/ZX/Disk.dsk" \
+    # (160 MB: clusters of 4K, as real cards have or bigger. The SDK makes
+    # no file of more than 256 clusters, and a .sav is 600K)
+    CARD_MB=160
+    card "MS-DOS FAT16:MBRSPUD:zx" "$F/BIOS/plus3.rom=/BIOS/any name.rom" "$F/BIOS/plus3.rom=/BIOS/plus3.rom" "$F/BIOS/48.rom=/BIOS/48.rom" "$F/ZX/Disk.dsk=/ZX/Disk.dsk" \
         "$F/ZX/Custom.tzx=/ZX/Custom.tzx" "$F/ZX Spectrum/Zipped (Europe).zip=/ZX Spectrum/Zipped (Europe).zip"
     PC_CARD=$out/card-zx.cdr PC_OPEN='/ZX/Disk.dsk' PC_END=9000 PC_SCRIPT="4000:key=# 4100:key= 4300:joy=down 4400:joy= 4500:joy=down 4600:joy= 4700:joy=fire 4800:joy= 5600:key=# 5700:key=" \
         run zx-card "$kit/src" 'note "ZX Spectrum' '!FAIL' 'back to the menu'
@@ -361,7 +364,7 @@ if wanted zx-card; then
     for n in zx-zip zx-tape; do
         python3 -I "$kit/tools/png256.py" same "$out/$n/screen.png" "$out/zx-card/screen.png" || { echo "  FAIL: $n's picture isn't the disk's"; status=1; }
     done
-    fsck_card zx "MS-DOS FAT32" || status=1
+    fsck_card zx "MS-DOS FAT16" || status=1
     for n in "/ZX/Disk" "/ZX Spectrum/Zipped (Europe)"; do
         rm -f "$out/got.sav" "$out/got.dsk"
         card_get zx "$n.sav" "$out/got.sav" && card_get zx "/ZX/Disk.dsk" "$out/got.dsk" &&
@@ -372,6 +375,7 @@ fi
 if wanted zx-usb; then
     # A keyboard and a pad: the menu (F12), the keys on the screen
     python3 -I "$kit/test/files/mkfiles.py" "$out/zxfiles" || status=1
+    CARD_MB=64
     card "MS-DOS FAT32:MBRSPUD:zxusb" "$out/zxfiles/BIOS/48.rom=/BIOS/48.rom" "$out/zxfiles/ZX/Snap48.sna=/ZX/Snap48.sna"
     PC_CARD=$out/card-zxusb.cdr PC_OPEN='/ZX/Snap48.sna' PC_END=6000 PC_SCRIPT="2000:pad=south+l 2400:pad=east+up 2600:keydown=0B 2650:keyup=0B 2800:pad= 2900:pad=r 3000:pad= 3200:joy=right 3250:joy= 3300:snap=keys 3400:joy=fire 3450:joy= 3600:key=# 3650:key= 4000:keydown=45 4050:keyup=45 4300:snap=menu 4500:joy=down 4550:joy=" \
         run zx-usb "$kit/src" 'usb: the port is a host' 'back to the menu'
