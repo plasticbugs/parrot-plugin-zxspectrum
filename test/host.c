@@ -273,7 +273,8 @@ int main(int argc, char **argv) {
     if (model < 0) model = disk ? ZX_PLUS3 : ZX_48;
     static const char *const RN[] = {"48.rom", "128.rom", "plus2.rom", "plus3.rom"};
     snprintf(path, sizeof path, "%s/%s", roms, RN[model]);
-    memcpy(rom, load(path, &n), (size_t)n);
+    const uint8_t *const rf = load(path, &n);  // (by itself: n counts only after it)
+    memcpy(rom, rf, (size_t)n);
     zx_picture = on_picture;
     for (int i = 0; i < 512; i++) raw[i] = (uint8_t)i;
     zx.pix = raw_pix;
