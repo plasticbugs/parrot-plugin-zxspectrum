@@ -12,7 +12,9 @@
 #include "cvframes.h"
 #include "fdc.h"
 #include "snap.h"
+#include "start.h"
 #include "tape.h"
+#include "typist.h"
 #include "tms9918_rgb.h"
 #include "zx.h"
 #include "zxsnd.h"
@@ -157,7 +159,7 @@ void host_trace(specz80_t *z);
 void host_trace(specz80_t *z) { if (ztf) fprintf(ztf, "%.0f %04X\n", (double)zx_now() + t_off, z->pc.w); }
 
 static void usage(void) {
-    fprintf(stderr, "host -roms DIR [-model 48|128|plus2|plus3] [-disk FILE] [-flip] [-tape FILE] [-snap FILE]\n"
+    fprintf(stderr, "host -roms DIR [-model 48|128|plus2|plus3] [-open FILE [-file N]] [-disk FILE] [-flip] [-tape FILE] [-snap FILE]\n"
                     "     [-key NAME:FROM:TO]... [-type TEXT:FRAME] [-frames N] [-shot N]... [-every N] [-out PREFIX] [-wav FILE]\n"
                     "     [-log] [-text] [-fdc] [-iolog FILE] [-ztrace FILE] [-swap FILE:FRAME] [-ramdump N] [-asmame] [-vid]\n");
     exit(2);
@@ -181,7 +183,8 @@ static void key(int k, bool down) {
 
 int main(int argc, char **argv) {
     atexit(free_all);
-    const char *roms = NULL, *disk = NULL, *tape = NULL, *snapf = NULL, *out = "shot", *wav = NULL, *swap = NULL;
+    const char *roms = NULL, *disk = NULL, *tape = NULL, *snapf = NULL, *out = "shot", *wav = NULL, *swap = NULL, *openf = NULL;
+    int file = -1;
     int model = -1, frames = 500, every = 0, ramdump = -1, nkey = 0, nshot = 0, swap_at = -1;
     bool log = false, text = false, flip = false, asmame = false, fdclog = false;
     static struct { int k, from, to; } keys[1024];
@@ -202,6 +205,8 @@ int main(int argc, char **argv) {
             else if (!strcmp(a, "-model")) model = !strcmp(b, "48") ? 0 : !strcmp(b, "128") ? 1 : !strcmp(b, "plus2") ? 2 : 3;
             else if (!strcmp(a, "-disk")) disk = b;
             else if (!strcmp(a, "-tape")) tape = b;
+            else if (!strcmp(a, "-open")) openf = b;
+            else if (!strcmp(a, "-file")) file = atoi(b);
             else if (!strcmp(a, "-snap")) snapf = b;
             else if (!strcmp(a, "-out")) out = b;
             else if (!strcmp(a, "-wav")) wav = b;
@@ -239,6 +244,20 @@ int main(int argc, char **argv) {
     }
     if (!roms) usage();
     long n;
+    uint8_t *of = NULL;
+    int kind = FILE_NONE;
+    if (openf) {                            // as the plugin opens it, and starts it
+        long on;
+        of = load(openf, &on);
+        kind = file_kind(of, (uint32_t)on);
+        if (kind == FILE_DISK) disk = openf;
+        else if (kind == FILE_TAPE) tape = openf;
+        else if (kind == FILE_SNAP) snapf = openf;
+        else { printf("not a file for a Spectrum\n"); return 3; }
+        if (kind == FILE_TAPE) tape_open(of, (uint32_t)on);
+        if (model < 0) model = file_model(kind, of, (uint32_t)on, openf);
+        tape_close();
+    }
     uint8_t *sn = NULL;
     long sn_n = 0;
     if (snapf) {
@@ -260,7 +279,8 @@ int main(int argc, char **argv) {
     arc_dac_init(&dac);
     if (vid) zxvid_init();
     memset(vram, 0xA5, sizeof vram);
-    zx_init(model, ram, rom);
+    const uint8_t *const roms4[4] = {rom, rom + 0x4000, rom + 0x8000, rom + 0xC000};
+    zx_init(model, ram, roms4);
     zx.as_mame = asmame;
     if (getenv("ZXSHIFT")) zx.z.ct0 += atoi(getenv("ZXSHIFT"));  // (the ULA's place in the frame, tried)
     if (getenv("ZXINT")) zx.z.int_from = atoi(getenv("ZXINT"));
@@ -280,6 +300,15 @@ int main(int argc, char **argv) {
         if (!tape_open(im, (uint32_t)n)) { printf("not a tape\n"); return 3; }
     }
     if (sn && !snap_load(sn, (uint32_t)sn_n)) { printf("the snapshot didn't load\n"); return 3; }
+    if (openf) {
+        static catalog_t cat;
+        const char *t = strrchr(openf, '/');
+        if (kind == FILE_DISK) catalog_read(&fdc_disk, t ? t + 1 : openf, &cat);
+        printf("kind %d model %d boots %d programs", kind, model, cat.boots);
+        for (int i = 0; i < cat.n; i++) printf(" %s:%u", cat.f[i].name, cat.f[i].line);
+        printf("\n");
+        start_type(kind, model, &cat, file);
+    }
     FILE *wf = wav ? fopen(wav, "wb") : NULL;
     uint32_t wn = 0;
     if (wf) fseek(wf, 44, SEEK_SET);
@@ -292,6 +321,7 @@ int main(int argc, char **argv) {
             uint8_t *im = load(swap, &n);
             disk_open(&fdc_disk, disk_mem[1], im, (uint32_t)n, NULL);
         }
+        if (openf) typist_frame();
         const uint32_t per = (uint32_t)((uint64_t)ARC_PCM_PERIOD_T * zx.hz / ARC_CONSOLE_HZ);
         zx_run(vid ? (int)per : zx.frame_t);
         zxsnd_run();

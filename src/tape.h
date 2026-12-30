@@ -16,6 +16,7 @@ void tape_rewind(void);
 int tape_blocks(void);
 int tape_at(void);                      // the block it's at
 void tape_go(int block);                // wound to there, stopped
+int tape_hardware(void);                // the machine a .tzx asks for: 48, 128, or 0 (it doesn't say)
 bool tape_playing(void);
 bool tape_ear(uint64_t now);            // the signal now
 void tape_play(bool on);

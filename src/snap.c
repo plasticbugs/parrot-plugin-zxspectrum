@@ -4,6 +4,7 @@
 // snap.c -- see snap.h. Written from the formats' public descriptions.
 #include "snap.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "fdc.h"
@@ -17,7 +18,10 @@ static uint32_t w32(const uint8_t *p) { return w16(p) | (uint32_t)w16(p + 2) << 
 
 static int z80_model(const uint8_t *d, uint32_t n) {
     if (n < 31 || (d[29] & 3) == 3) return -1;
-    if (w16(d + 6)) return n > 1000 ? ZX_48 : -1;
+    if (w16(d + 6)) {                       // version 1: all of the 48K, or packed with an end of its own
+        static const uint8_t END[4] = {0, 0xED, 0xED, 0};
+        return n == 30 + 49152 || !memcmp(d + n - 4, END, 4) ? ZX_48 : -1;
+    }
     const int ext = w16(d + 30), hw = n > 38 ? d[34] : 0;
     if (ext != 23 && ext != 54 && ext != 55) return -1;
     if (hw == 7 || hw == 8 || hw == 13) return ZX_PLUS3;
@@ -274,6 +278,10 @@ uint32_t snap_save(uint8_t *to) {
     memcpy(to, &s, sizeof s);
     memcpy(to + 512, zx.ram, 0x20000);
     return s.size;
+}
+
+int snap_state_model(const uint8_t *d) {
+    return memcmp(d, MAGIC, 8) || d[offsetof(state_t, model)] >= ZX_MODELS ? -1 : d[offsetof(state_t, model)];
 }
 
 bool snap_restore(const uint8_t *d, uint32_t n) {

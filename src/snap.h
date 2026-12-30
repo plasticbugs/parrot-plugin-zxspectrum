@@ -14,3 +14,4 @@ bool snap_load(const uint8_t *d, uint32_t n);   // after zx_init() with that mac
 #define SNAP_STATE (512 * 266)                  // bytes at most: 133K
 uint32_t snap_save(uint8_t *to);                // into SNAP_STATE bytes: how many it used
 bool snap_restore(const uint8_t *d, uint32_t n);
+int snap_state_model(const uint8_t *d);          // which machine one is of (-1: not one)

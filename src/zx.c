@@ -37,7 +37,7 @@ void zx_paging(void) {
         map(2, 2);
         map(3, zx_paged() ? zx.p7ffd & 7 : 0);
         const int r = zx.model == ZX_48 ? 0 : (zx.p7ffd >> 4 & 1) | (zx.model == ZX_PLUS3 ? zx.p1ffd >> 1 & 2 : 0);
-        z->rb[0] = zx.rom + r * 0x4000;
+        z->rb[0] = zx.rom[r];
         z->wb[0] = NULL;
         z->pf[0] = SPECZ80_ROM;
     }
@@ -235,7 +235,7 @@ void zx_reset(void) {
     zx_paging();
 }
 
-void zx_init(int model, uint8_t *ram, const uint8_t *rom) {
+void zx_init(int model, uint8_t *ram, const uint8_t *const *rom) {
     static const struct { uint32_t hz; int frame, line, disp, ct0, int_t; uint8_t ct[8], tail; } M[ZX_MODELS] = {
         {3500000, 69888, 224, 14338, 14335, 32, {6, 5, 4, 3, 2, 1, 0, 0}, 0},
         {3546900, 70908, 228, 14364, 14361, 36, {6, 5, 4, 3, 2, 1, 0, 0}, 0},

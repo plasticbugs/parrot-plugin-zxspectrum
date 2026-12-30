@@ -103,6 +103,20 @@ void tape_go(int b) {
     cur = b < 0 ? 0 : b > nblock ? nblock : b;
     memset(&p, 0, sizeof p);
 }
+int tape_hardware(void) {
+    int is = 0;
+    for (int i = 0; tzx && i < nblock; i++) {
+        const uint32_t o = at[i];
+        if (d[o] != 0x33 || o + 2 + 3u * d[o + 1] > size) continue;
+        for (int k = 0; k < d[o + 1]; k++) {        // a kind of machine, which, and how it gets on with it
+            const uint8_t *e = d + o + 2 + 3 * k;
+            if (e[0]) continue;
+            if ((e[1] == 3 && e[2] == 1) || (e[1] < 3 && e[2] == 3)) return 128;
+            if ((e[1] >= 3 && e[1] < 6 && e[2] == 3) || (e[1] < 3 && e[2] < 2)) is = 48;
+        }
+    }
+    return is;
+}
 void tape_rewind(void) { tape_go(0); }
 void tape_play(bool on) {
     if (on == playing || !d) return;

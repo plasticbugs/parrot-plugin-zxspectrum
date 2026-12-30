@@ -45,7 +45,7 @@ typedef struct {
     ay8910_t ay;
     uint32_t env_writes, vol_writes, beeps; // writes to the AY's register 13, changes of its volumes and of the beeper
     uint8_t *ram;                       // 128K: eight banks (a 48K has 5, 2 and 0)
-    const uint8_t *rom;                 // 16K, 32K or 64K
+    const uint8_t *const *rom;          // its 1, 2 or 4 ROMs, 16K each
     uint32_t frames;
     uint32_t ear_reads;                 // reads of port FE this frame soon after another, with B counting: a tape loader's
     uint32_t ear_last;
@@ -64,7 +64,7 @@ extern zx_t zx;
 extern void (*zx_picture)(void);        // a picture was taken: zx.pix, zx.att, before the next frame begins
 extern void (*zx_vblank)(void);         // every frame's end
 
-void zx_init(int model, uint8_t *ram, const uint8_t *rom);      // power on; ram is cleared
+void zx_init(int model, uint8_t *ram, const uint8_t *const *rom);  // power on; ram is cleared
 void zx_reset(void);
 void zx_run(int clocks);                // that many more (an instruction may go over, and the next run is shorter)
 void zx_paging(void);                   // the Z80's memory from the ports (a snapshot sets them)
