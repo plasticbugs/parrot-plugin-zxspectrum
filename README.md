@@ -37,7 +37,7 @@ If a game doesn't move, choose its joystick in the game's menu, or change STICK 
 - STICK: Kempston, Sinclair 1 or 2, Cursor, Q A O P with SPACE or M, or OWN KEYS
 - RIGHT FIRE: the key it presses
 - PLAYER 2: the second joystick
-- SOUND: SAMPLES plays the beeper and the sound chip as they were. CONSOLE'S TONES plays only the sound chip, on the ColecoVision's.
+- SOUND: SAMPLES plays the beeper and the sound chip as they were. CONSOLE'S TONES plays the sound chip on the ColecoVision's, and the beeper still as samples.
 - MACHINE: 48K, 128K, +2 or +3. AUTO picks it from the file.
 - START AGAIN: switch the Spectrum off and on
 
@@ -54,6 +54,7 @@ Plug a powered hub into the cart for these.
 
 - The plugin never changes your files. What a game writes to its disk goes to a file next to it, `NAME.sav`, and a saved state to `NAME.state`. Delete them to start fresh.
 - Every dot of the Spectrum's picture is in its place. The ColecoVision has 15 colors of its own, so they are the nearest ones: bright magenta looks pink.
+- Games run at full speed. Most show all 50 of the Spectrum's pictures a second, and the busiest scenes fewer.
 - Some games stop at a question about a word in their manual. Those need the manual.
 - Not in it: the Microdrive, the +3's drive B, printers, and saving to a tape.
 
