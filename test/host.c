@@ -183,7 +183,7 @@ static void key(int k, bool down) {
 
 int main(int argc, char **argv) {
     atexit(free_all);
-    const char *roms = NULL, *disk = NULL, *tape = NULL, *snapf = NULL, *out = "shot", *wav = NULL, *swap = NULL, *openf = NULL;
+    const char *roms = NULL, *disk = NULL, *tape = NULL, *snapf = NULL, *out = "shot", *wav = NULL, *swap = NULL, *openf = NULL, *stateout = NULL;
     int file = -1, state_at = -1;
     int model = -1, frames = 500, every = 0, ramdump = -1, nkey = 0, nshot = 0, swap_at = -1, wait = 0;
     bool log = false, text = false, flip = false, asmame = false, fdclog = false;
@@ -213,6 +213,7 @@ int main(int argc, char **argv) {
             else if (!strcmp(a, "-iolog")) iof = fopen(b, "w");
             else if (!strcmp(a, "-ztrace")) ztf = fopen(b, "w");
             else if (!strcmp(a, "-frames")) frames = atoi(b);
+            else if (!strcmp(a, "-stateout")) stateout = b;         // (what -state saved: for test/bench.c)
             else if (!strcmp(a, "-wait")) wait = atoi(b);       // (frames before the first key: the disk is elsewhere in its turn)
             else if (!strcmp(a, "-every")) every = atoi(b);
             else if (!strcmp(a, "-state")) state_at = atoi(b);
@@ -322,6 +323,11 @@ int main(int argc, char **argv) {
         if (state_at >= 0 && fr == state_at) {          // saved, run on, restored: the same again?
             static uint8_t st[SNAP_STATE];
             const uint32_t sn2 = snap_save(st);
+            FILE *so = stateout ? fopen(stateout, "wb") : NULL;
+            if (so) {
+                fwrite(st, 1, sn2, so);
+                fclose(so);
+            }
             uint32_t h[2];
             for (int k = 0; k < 2; k++) {
                 if (k) {

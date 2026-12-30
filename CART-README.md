@@ -1,67 +1,72 @@
-# Amstrad CPC
+# ZX Spectrum
 
-Plays Amstrad CPC 464 and 6128 games from disk images on your ColecoVision.
+Plays ZX Spectrum games from disks, tapes and snapshots on your ColecoVision.
 
 ## Setup
 
-Copy the CPC's ROMs to the card's `/BIOS` folder. This plugin doesn't come with them.
+Copy the Spectrum's ROMs to the card's `/BIOS` folder. This plugin doesn't come with them.
 
-- `cpc6128.rom` (32K): the CPC 6128. `os6128.rom` with `basic6128.rom` works too.
-- `amsdos.rom` (16K): the disk drive. `cpcados.rom` works too.
-- `cpc464.rom` (32K): only if you want the CPC 464. `os464.rom` with `basic464.rom` works too.
+- `plus3.rom` (64K): the Spectrum +3, for disks. Its four 16K parts, `plus3-0.rom` to `plus3-3.rom`, work too.
+- `48.rom` (16K): the 48K Spectrum, for most tapes and snapshots.
+- `128.rom` (32K): the 128K Spectrum, for 128K tapes and snapshots. `plus2.rom` works too.
 
-Put your games in `/Amstrad CPC`, or any folder. They can be `.dsk` disk images and `.sna` snapshots, zipped or not. Press A on one in the card's folders to start it. Started from the menu without a file, the plugin shows the CPC's BASIC.
+Other names work as well, because the plugin knows the usual ROMs by what's in them.
 
-A game starts by itself when its disk makes clear which file to run. If not, pick the file from the list. The plugin remembers it.
+Put your games in `/ZX Spectrum`, or any folder. They can be `.tap`, `.tzx`, `.z80`, `.sna`, `.szx`, `.dsk` and `.ipf` files, zipped or not. Press A on one in the card's folders to start it. A disk or a tape loads by itself. Started from the menu without a file, the plugin shows BASIC.
 
 ## Controls
 
-- Stick: the CPC's joystick
-- Left fire: the joystick's fire button. Right fire is its second one.
+- Stick and left fire: a Kempston joystick
+- Right fire: SPACE
 - 0 to 9: the number keys
-- \*: the space bar
+- \*: ENTER
 - \#: the plugin's menu, with the game paused
-- Controller 2: joystick 2
+- Controller 2: player 2's joystick
 - Both fire buttons and \* held for 2 seconds, or RESET: back to the cart's menu
+
+If a game doesn't move, choose its joystick in the game's menu, or change STICK in the plugin's menu.
 
 ## The menu
 
-- KEYBOARD: the CPC's keys over the game. Move with the stick, and press a key with left fire. SHIFT and CTRL stay down until you press them again. Right fire moves the keys to the other end of the screen. Press a number on the keypad to keep the marked key on it. \# closes the keys.
-- DISK and DISK B: change the disk. Left and right pick one from the game's set, and fire puts it in. The set is every file in the folder with the same name up to "(Disk 1".
-- START WITH: another file on the disk
-- SCREEN: the whole screen, or a close-up with every dot in its place
-- MOVE THE CLOSE UP: move it with the stick, then press fire
-- SOUND: SAMPLES plays the CPC's sound chip as it was. CONSOLE'S TONES plays it on the ColecoVision's chip.
-- STICK: the joystick, the cursor keys with COPY, or Q, A, O, P with the space bar
-- MACHINE: the 6128 or the 464. AUTO picks the 464 if the file's name has 464 in it, and the 6128 if not.
-- START AGAIN: switch the CPC off and on
+- KEYBOARD: the Spectrum's keys over the game. Move with the stick, and press a key with left fire. CAPS SHIFT and SYMBOL SHIFT stay down for the next key. Right fire moves the keys to the other end of the screen. Press a number on the keypad to keep the marked key on it. \# closes the keys.
+- SAVE STATE and LOAD STATE: keep the game as it is now, and go back to it. Each game has one.
+- DISK or CASSETTE: left and right pick another one of the game's, and fire puts it in. They are the files in the folder with the same name up to "(Disk 1", "(Side A" or "(Tape 1". SAVE DISK is an empty disk for a game that saves on one.
+- SIDE: turn a two-sided disk over
+- TAPE: left and right wind it, and fire plays or stops it
+- START WITH: another program on the disk
+- STICK: Kempston, Sinclair 1 or 2, Cursor, Q A O P with SPACE or M, or OWN KEYS
+- RIGHT FIRE: the key it presses
+- PLAYER 2: the second joystick
+- SOUND: SAMPLES plays the beeper and the sound chip as they were. CONSOLE'S TONES plays only the sound chip, on the ColecoVision's.
+- MACHINE: 48K, 128K, +2 or +3. AUTO picks it from the file.
+- START AGAIN: switch the Spectrum off and on
 
-These settings are kept for each game, in `/Amstrad CPC/CPC settings.cfg`.
+These settings are kept for each game, in `/ZX Spectrum/ZX settings.cfg`.
 
 ## USB
 
 Plug a powered hub into the cart for these.
 
-- A game pad: the d-pad or left stick is the joystick, and B and A fire. L is RETURN, and R shows the keys. The right stick moves the close-up. A second pad is joystick 2.
-- A keyboard: types what its keys say. F1 to F10 are the CPC's f1 to f9 and f0, F12 is the plugin's menu, End is COPY and Delete is CLR.
+- A game pad: the d-pad or left stick is the joystick, and B and A are the fire buttons. L is ENTER, and R shows the keys. A second pad is player 2.
+- A keyboard: types what its keys say. Shift is CAPS SHIFT and Ctrl is SYMBOL SHIFT. Esc is BREAK, and F12 is the plugin's menu.
 
 ## Good to know
 
-- The plugin never changes your disk images. What a game writes to its disk, such as a high score or a save, goes to a file next to the image, `NAME.sav`. Delete that file to have the disk as it was.
-- The ColecoVision has 15 colors and two for every 8 dots across, so some screens show less than a CPC's.
-- Screens wider than 256 dots are squeezed to fit. Use the close-up when small text is hard to read.
-- Tapes (`.cdt`), the CPC Plus and cartridges don't work.
+- The plugin never changes your files. What a game writes to its disk goes to a file next to it, `NAME.sav`, and a saved state to `NAME.state`. Delete them to start fresh.
+- Every dot of the Spectrum's picture is in its place. The ColecoVision has 15 colors of its own, so they are the nearest ones: bright magenta looks pink.
+- Some games stop at a question about a word in their manual. Those need the manual.
+- Not in it: the Microdrive, the +3's drive B, printers, and saving to a tape.
 
 ## Credits
 
 - Based on the Parrot Cart plugin template and SDK, by the Parrot Cart contributors, MIT: <https://github.com/plasticbugs/parrot-plugin-template>
-- The picture's encoder, from the Parrot Cart NES plugin, LGPL 2.1: <https://github.com/plasticbugs/parrot-plugin-nes>
+- The disk controller and more, from the Parrot Cart Amstrad CPC plugin, MIT: <https://github.com/plasticbugs/parrot-plugin-cpc>
 - The AY-3-8912, from MAME, by Couriersud, BSD 3-Clause: <https://github.com/mamedev/mame>
 - TinyUSB, by Ha Thach and contributors, MIT: <https://github.com/hathach/tinyusb>
 - Raspberry Pi Pico SDK, BSD 3-Clause: <https://github.com/raspberrypi/pico-sdk>
 
-Amstrad and CPC are trademarks of their owner. This plugin isn't made or approved by them.
+ZX Spectrum is a trademark of its owner. This plugin isn't made or approved by them.
 
 ## License
 
-MIT, except for the parts above, which keep their own licenses. Source: <https://github.com/plasticbugs/parrot-plugin-cpc>
+MIT, except for the parts above, which keep their own licenses. Source: <https://github.com/plasticbugs/parrot-plugin-zxspectrum>

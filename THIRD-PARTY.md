@@ -39,6 +39,8 @@ their original licenses:
 | `tools/licenses/GPL-2.0.txt`, `GPL-3.0.txt`, `LGPL-2.1.txt` | the GNU licenses, as the [Free Software Foundation](https://www.gnu.org/licenses/) publishes them | verbatim copies, as each text allows |
 | `tools/licenses/Apache-2.0.txt` | the Apache License 2.0, as the [Apache Software Foundation](https://www.apache.org/licenses/) publishes it | verbatim copy |
 
+This plugin's Z80, `src/specz80.c`, started as the template's `lib/z80lite/` (MIT, the Parrot Cart contributors), with the Spectrum's shared memory and its waits added. The disk controller (`src/fdc.c`), the tones of `src/zxsnd.c`, and parts of `src/store.c`, `src/pages.c`, `src/typist.c` and `src/main.c` started in the [Amstrad CPC plugin](https://github.com/plasticbugs/parrot-plugin-cpc) (MIT, the Parrot Cart contributors). Its sound chip is `lib/ay8910/` (BSD 3-Clause, MAME) and `lib/ay2sn/` (MIT). The `.ipf` reader in `src/disk.c` was written for this plugin from public descriptions of the format, with no code from the SPS library.
+
 A plugin built with one of `lib/`'s MAME cores contains MAME's code, so
 credit MAME and the core's copyright holders in its README. A plugin
 built with `lib/nescv/` contains LGPL code: credit it, and link to the
