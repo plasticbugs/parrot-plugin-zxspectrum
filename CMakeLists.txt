@@ -43,6 +43,6 @@ cvcart_features(zx_spectrum PADS KEYBOARD PSRAM CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(zx_spectrum ID parrotcart.zxspectrum NAME "ZX Spectrum" VERSION 0.1.0 BY "Parrot Cart"
+cvcart_plugin(zx_spectrum ID parrotcart.zxspectrum NAME "ZX Spectrum" VERSION 0.1.1 BY "Parrot Cart"
               ICON src/icon.txt README CART-README.md FILE ZX.CVP
               HOME "/ZX Spectrum" OPENS .tap .tzx .z80 .sna .dsk .ipf .szx .zip FILE_ICON src/file_icon.txt)

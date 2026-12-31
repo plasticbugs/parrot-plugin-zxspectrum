@@ -89,3 +89,7 @@ also, from elsewhere:
       midiq.c (0.2.21, branch midi-steady). Without MIDI_TIMED, plugins and
       the firmware build the same to the byte. Not in the cart's
       repository yet
+  firmware/revc/sdk/cvframes.c, cvkernel.c, cvfserve.S,
+  test/cvshort_sim.py, test/cvframes.sh and test/clock.sh
+      the kit's own: the way back to the menu with a Collectorvision
+      Phoenix's short reads (kit commit 29eed14)
